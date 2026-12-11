@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1e3a"/><stop offset="1" stop-color="#123a2a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="360" r="330" fill="url(#glow)"/>
+  <g fill="#ffffff" opacity="0.85">
+    <circle cx="120" cy="110" r="5"/><circle cx="680" cy="90" r="4"/><circle cx="90" cy="330" r="4"/>
+    <circle cx="720" cy="300" r="5"/><circle cx="200" cy="620" r="4"/><circle cx="620" cy="640" r="5"/>
+    <circle cx="400" cy="80" r="4"/><circle cx="60" cy="540" r="4"/><circle cx="750" cy="520" r="4"/>
+  </g>
+  <g>
+    <polygon points="400,150 300,330 500,330" fill="#1d7a4a"/>
+    <polygon points="400,230 270,430 530,430" fill="#23915a"/>
+    <polygon points="400,320 240,540 560,540" fill="#1d7a4a"/>
+    <rect x="375" y="540" width="50" height="70" fill="#7a4a21"/>
+    <polygon points="400,95 425,140 400,125 375,140" fill="#ffd966"/>
+  </g>
+  <g>
+    <circle cx="360" cy="300" r="14" fill="#d4af37"/><circle cx="450" cy="380" r="14" fill="#c0392b"/>
+    <circle cx="330" cy="450" r="14" fill="#d4af37"/><circle cx="470" cy="480" r="14" fill="#c0392b"/>
+    <circle cx="400" cy="420" r="12" fill="#fceea7"/><circle cx="300" cy="360" r="10" fill="#c0392b"/>
+  </g>
+  <g fill="#ffd966" opacity="0.9">
+    <circle cx="340" cy="270" r="3"/><circle cx="430" cy="330" r="3"/><circle cx="380" cy="470" r="3"/>
+    <circle cx="460" cy="250" r="3"/><circle cx="310" cy="500" r="3"/>
+  </g>
+</svg>

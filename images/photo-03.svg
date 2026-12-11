@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1e3a"/><stop offset="1" stop-color="#274b63"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <circle cx="120" cy="120" r="4"/><circle cx="250" cy="80" r="3"/><circle cx="400" cy="140" r="4"/>
+    <circle cx="560" cy="90" r="3"/><circle cx="690" cy="150" r="4"/><circle cx="80" cy="260" r="3"/>
+    <circle cx="730" cy="280" r="3"/><circle cx="330" cy="220" r="3"/><circle cx="500" cy="250" r="3"/>
+  </g>
+  <circle cx="640" cy="130" r="46" fill="#fceea7" opacity="0.95"/>
+  <circle cx="625" cy="118" r="40" fill="#0b1e3a" opacity="0.25"/>
+  <g>
+    <polygon points="400,330 330,470 470,470" fill="#123a2a"/>
+    <polygon points="400,400 300,560 500,560" fill="#1d7a4a"/>
+    <polygon points="400,480 270,650 530,650" fill="#123a2a"/>
+    <rect x="382" y="650" width="36" height="46" fill="#7a4a21"/>
+    <polygon points="400,290 418,325 400,314 382,325" fill="#ffd966"/>
+  </g>
+  <g>
+    <circle cx="370" cy="440" r="10" fill="#ffd966"/><circle cx="430" cy="500" r="10" fill="#c0392b"/>
+    <circle cx="350" cy="560" r="10" fill="#ffd966"/><circle cx="450" cy="600" r="10" fill="#c0392b"/>
+    <circle cx="400" cy="530" r="8" fill="#fceea7"/>
+  </g>
+  <path d="M0 700 Q200 660 400 700 T800 700 V800 H0 Z" fill="#e8eef4"/>
+  <path d="M0 740 Q200 710 400 740 T800 740 V800 H0 Z" fill="#ffffff"/>
+</svg>
