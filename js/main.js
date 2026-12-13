@@ -1,16 +1,17 @@
 /**
- * 入口：按顺序搭好场景，先跑起渲染循环，再去后台加载手势模型。
+ * 入口：先搭好场景跑起渲染循环，手势模型等用户点了「开启」再加载。
  */
 import { CONFIG, STATE, applyQuality } from './config.js';
 import { initScene, composer, controls, mainGroup, clock } from './scene.js';
-import { createTree, createDust, updateStar } from './tree.js';
+import { createTree, createDust, updateTreeDecor } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
-import { updateParticles } from './particle.js';
+import { updateParticles, particleSystem } from './particle.js';
 import { initGestures } from './gestures.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
-import { particleSystem } from './particle.js';
+
+let gesturesStarted = false;
 
 function boot() {
     const tier = applyQuality();
@@ -29,8 +30,7 @@ function boot() {
     initPhotos();
     initUI();
 
-    // 关键：先让画面动起来再做别的。
-    // 旧版本要 await 完 MediaPipe 才调 animate()，模型下载失败就是一片永久黑屏。
+    // 先让画面动起来再做别的：模型下载失败也不能是一片黑屏。
     animate();
     hideLoader();
 
@@ -38,11 +38,26 @@ function boot() {
 
     if (isDemoMode()) return;
 
+    // 摄像头权限等用户主动点「开启手势」再请求，不在打开页面时弹窗
+    window.addEventListener('tree:start-gestures', startGestures);
+}
+
+async function startGestures() {
+    if (gesturesStarted) return;
+    gesturesStarted = true;
+    dispatchGesturesState('loading');
     setStatus('正在加载手势模型…');
-    initGestures().then((ok) => {
-        if (ok) return;
-        console.info('[tree] 手势不可用，可用鼠标拖拽旋转、滚轮缩放，T / S 切换形态');
-    });
+
+    const ok = await initGestures();
+    dispatchGesturesState(ok ? 'active' : 'failed');
+    if (!ok) {
+        gesturesStarted = false;   // 允许点「重试手势」再来一次
+        console.info('[tree] 手势不可用，可拖拽旋转、双指缩放');
+    }
+}
+
+function dispatchGesturesState(state) {
+    window.dispatchEvent(new CustomEvent('tree:gestures-state', { detail: state }));
 }
 
 /** 随机挑一张照片作为 FOCUS 目标。 */
@@ -57,16 +72,21 @@ function animate() {
     const dt = Math.min(clock.getDelta(), 0.1); // 切回标签页时 dt 会很大，钳一下防止粒子瞬移
 
     updateDemo(dt, pickRandomPhoto);
+    // 演示模式进入 FOCUS 时照片可能还没加载完，目标为空；
+    // 旧版就一直散着不聚焦。现在每帧补挑，直到挑到为止。
+    if (STATE.mode === 'FOCUS' && !STATE.focusTarget) {
+        STATE.focusTarget = pickRandomPhoto();
+    }
+
     updateRotation(dt);
 
     // 必须在 updateParticles 之前刷新：FOCUS 模式要把世界坐标换算回 mainGroup
-    // 的局部坐标，而 matrixWorld 默认要等到 render() 才更新 —— 那样用的就是上一帧
-    // 的朝向，被选中的照片在树旋转时会跟着飘而不是钉在镜头前。
+    // 的局部坐标，而 matrixWorld 默认要等到 render() 才更新。
     mainGroup.updateMatrixWorld(true);
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
     updateSnow(dt);
-    updateStar();
+    updateTreeDecor(dt, STATE.mode);
 
     controls.update();
     composer.render();
@@ -80,7 +100,8 @@ function updateRotation(dt) {
         STATE.rotation.y += (targetY - STATE.rotation.y) * 3.0 * dt;
         STATE.rotation.x += (targetX - STATE.rotation.x) * 3.0 * dt;
     } else if (!STATE.userControllingCamera) {
-        const spin = STATE.mode === 'TREE' ? 0.3 : 0.1;
+        // 旧版 0.3 rad/s 转得偏急，跟参考图的安静感不搭，降到 0.13
+        const spin = STATE.mode === 'TREE' ? 0.13 : 0.07;
         STATE.rotation.y += spin * dt;
         if (STATE.mode === 'TREE') {
             STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;

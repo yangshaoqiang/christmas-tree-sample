@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
   <defs>
     <radialGradient id="bg" cx="0.5" cy="0.4" r="0.8">
-      <stop offset="0" stop-color="#3a2a12"/><stop offset="1" stop-color="#0b1e3a"/>
+      <stop offset="0" stop-color="#f3d9c8"/><stop offset="1" stop-color="#e3b7a4"/>
     </radialGradient>
   </defs>
   <rect width="800" height="800" fill="url(#bg)"/>

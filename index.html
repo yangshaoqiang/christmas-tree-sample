@@ -2,24 +2,21 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>圣诞快乐 · 手势控制 3D 圣诞树（样品）</title>
-    <meta name="description" content="圣诞树定制样品：用手势和照片点亮的 3D 粒子圣诞树，基于 Timo8848 开源项目（MIT）改版。">
-    <meta name="theme-color" content="#050d1a">
+    <meta name="description" content="圣诞树定制样品：把合照挂上金色光线绕成的 3D 圣诞树，握拳聚树、张手散开、捏合看照片。基于 Timo8848 开源项目（MIT）改版。">
+    <meta name="theme-color" content="#2b0006">
 
-    <!-- 分享到社交平台时的预览卡片 -->
+    <!-- 分享到社交平台时的预览卡片（指向本站，不再是原作者的站） -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Grand Luxury Tree · 手势控制 3D 圣诞树">
-    <meta property="og:description" content="挥挥手就能让这棵粒子圣诞树炸裂成星云，还能把你的照片挂上去。Three.js + MediaPipe，纯前端。">
-    <meta property="og:url" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/">
-    <meta property="og:image" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta name="twitter:card" content="summary_large_image">
+    <meta property="og:title" content="圣诞快乐 · 手势控制 3D 圣诞树">
+    <meta property="og:description" content="把合照挂到一棵金色光线绕成的圣诞树上，挥挥手就能让它聚成树或散成星云。">
+    <meta property="og:url" content="https://yangshaoqiang.github.io/christmas-tree-sample/">
+    <meta name="twitter:card" content="summary">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+    <!-- 不再引 Google Fonts：国内加载慢会阻塞渲染，且 Cinzel 不含中文，
+         标题本来就走系统衬线（宋体）。 -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232b0006'/%3E%3Cpath d='M50 8 L58 42 L92 50 L58 58 L50 92 L42 58 L8 50 L42 42 Z' fill='%23e8b45a'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="css/style.css">
 
     <script type="importmap">
@@ -36,39 +33,38 @@
 
     <div id="loader">
         <div class="spinner"></div>
-        <div class="loader-text">Loading Memories</div>
+        <div class="loader-text">正在点亮圣诞树</div>
     </div>
 
     <div id="canvas-container"></div>
+    <div id="vignette"></div>
 
     <div id="ui-layer">
         <h1>圣诞快乐</h1>
+        <p class="subtitle">把合照挂上圣诞树</p>
 
         <div class="controls-wrapper">
             <div class="btn-group">
+                <button class="upload-btn primary" id="gesture-btn" type="button">开启手势</button>
                 <label class="upload-btn">
-                    Select Folder
-                    <input type="file" id="folder-input" webkitdirectory directory multiple>
-                </label>
-
-                <label class="upload-btn">
-                    Select Files
+                    添加照片
                     <input type="file" id="file-input" multiple accept="image/*">
                 </label>
             </div>
             <div class="btn-group">
-                <button class="upload-btn" id="save-btn" type="button">Save Image</button>
-                <button class="upload-btn" id="help-btn" type="button">Controls</button>
+                <button class="upload-btn" id="save-btn" type="button">保存图片</button>
+                <button class="upload-btn" id="help-btn" type="button">手势说明</button>
             </div>
             <p class="hint-text">
-                拖拽旋转 · 滚轮缩放<br>
-                H 隐藏界面 · T 聚成树 · S 散开 · D 调试<br>
+                拖拽旋转 · 双指缩放<span class="kbd-hint"> · H 隐藏界面 · T 聚树 · S 散开</span><br>
                 样品基于 Timo8848 开源项目改版（MIT 许可）
             </p>
         </div>
     </div>
 
-    <!-- 首次进入的引导：不讲清楚要做什么手势，用户开了摄像头也只会发愣 -->
+    <div id="status-info" hidden></div>
+
+    <!-- 首次进入的引导：讲清手势，摄像头权限等用户点了再请求 -->
     <div id="onboarding" hidden>
         <div class="onboarding-card">
             <h2>用手势控制这棵树</h2>
@@ -76,32 +72,44 @@
                 <li>
                     <span class="gesture-emoji">✊</span>
                     <strong>握拳</strong>
-                    <span>粒子聚合成圣诞树</span>
+                    <span>金色光线聚合成圣诞树</span>
                 </li>
                 <li>
                     <span class="gesture-emoji">🖐️</span>
                     <strong>张开手掌</strong>
-                    <span>炸裂成星云，左右移动手掌转动视角</span>
+                    <span>散成星云，左右移动手掌转动视角</span>
                 </li>
                 <li>
                     <span class="gesture-emoji">🤏</span>
                     <strong>捏合手指</strong>
-                    <span>随机抓一张照片放大到眼前</span>
+                    <span>抓一张照片放大到眼前</span>
                 </li>
             </ul>
             <p class="onboarding-note">
-                没有摄像头也能玩：拖拽旋转、滚轮缩放，<kbd>T</kbd> / <kbd>S</kbd> 切换形态。
+                需要开启摄像头识别手势，画面只在你的设备上处理。<br>
+                不开摄像头也能拖拽旋转、双指缩放。
             </p>
-            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">开始</button>
+            <button class="upload-btn primary onboarding-start" id="onboarding-close" type="button">开启摄像头，开始玩</button>
+            <button class="onboarding-skip" id="onboarding-skip" type="button">先看看这棵树</button>
         </div>
     </div>
 
-    <div id="webcam-wrapper">
+    <!-- 摄像头预览默认隐藏，画面进来才显示，不挂黑框 -->
+    <div id="webcam-wrapper" hidden>
         <video id="webcam" autoplay playsinline muted></video>
         <div id="debug-info">—</div>
-        <div id="status-info">Initializing…</div>
     </div>
 
+    <script>
+        // CDN 模块加载失败时 loader 会永远转圈，给用户一句人话而不是无限等待
+        setTimeout(function () {
+            var loader = document.getElementById('loader');
+            if (loader) {
+                loader.querySelector('.loader-text').textContent =
+                    '加载有点慢，检查网络后刷新试试';
+            }
+        }, 15000);
+    </script>
     <script type="module" src="js/main.js"></script>
 </body>
 </html>

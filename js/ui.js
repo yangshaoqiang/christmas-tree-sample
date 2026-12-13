@@ -1,5 +1,9 @@
 /**
- * 界面：加载遮罩、上传按钮、首次引导、保存图片、快捷键、状态条。
+ * 界面：加载遮罩、按钮、首次引导、保存图片、快捷键、状态条。
+ *
+ * 摄像头权限不在页面打开时就弹（旧版一进来就请求，吓人且容易被拒）：
+ * 用户点引导卡的「开启摄像头」或控制区的「开启手势」后，
+ * 通过 tree:start-gestures 事件通知 main.js 再启动识别。
  */
 import { STATE } from './config.js';
 import { handleImageUpload } from './photos.js';
@@ -11,27 +15,57 @@ const SEEN_KEY = 'grand-luxury-tree:onboarded';
 let statusEl = null;
 let debugEl = null;
 let onboardingEl = null;
+let gestureBtn = null;
+let lastStatus = '';
+let lastDebug = '';
 
 export function initUI() {
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');
+    gestureBtn = document.getElementById('gesture-btn');
 
     document.getElementById('file-input').addEventListener('change', handleImageUpload);
-    document.getElementById('folder-input').addEventListener('change', handleImageUpload);
+    document.getElementById('folder-input')?.addEventListener('change', handleImageUpload);
     document.getElementById('save-btn').addEventListener('click', onSave);
     document.getElementById('help-btn').addEventListener('click', () => toggleOnboarding(true));
-    document.getElementById('onboarding-close').addEventListener('click', () => toggleOnboarding(false));
+    document.getElementById('onboarding-close').addEventListener('click', () => {
+        toggleOnboarding(false);
+        requestGestures();
+    });
+    document.getElementById('onboarding-skip').addEventListener('click', () => toggleOnboarding(false));
+    gestureBtn?.addEventListener('click', requestGestures);
 
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('tree:gestures-state', onGesturesState);
 
     if (!isDemoMode() && !hasSeenOnboarding()) toggleOnboarding(true);
+    else if (!isDemoMode()) setStatus('点「开启手势」挥手试试');
+}
+
+function requestGestures() {
+    window.dispatchEvent(new CustomEvent('tree:start-gestures'));
+}
+
+/** main.js 回报手势启动结果，按钮随之变状态，避免重复点击。 */
+function onGesturesState(e) {
+    if (!gestureBtn) return;
+    const state = e.detail;
+    if (state === 'loading') {
+        gestureBtn.disabled = true;
+        gestureBtn.textContent = '手势加载中…';
+    } else if (state === 'active') {
+        gestureBtn.disabled = true;
+        gestureBtn.textContent = '手势已开启';
+    } else if (state === 'failed') {
+        gestureBtn.disabled = false;
+        gestureBtn.textContent = '重试手势';
+    }
 }
 
 /* ---------- 首次引导 ---------- */
 
 function hasSeenOnboarding() {
-    // 隐私模式下 localStorage 会直接抛异常，读不到就当没看过，无伤大雅
     try {
         return localStorage.getItem(SEEN_KEY) === '1';
     } catch {
@@ -57,14 +91,14 @@ async function onSave(e) {
     const btn = e.currentTarget;
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Saving…';
+    btn.textContent = '保存中…';
 
     try {
         const ok = await saveImage();
-        btn.textContent = ok ? 'Saved' : 'Failed';
+        btn.textContent = ok ? '已保存' : '保存失败';
     } catch (err) {
         console.error('[tree] 保存图片失败', err);
-        btn.textContent = 'Failed';
+        btn.textContent = '保存失败';
     }
 
     setTimeout(() => {
@@ -76,12 +110,9 @@ async function onSave(e) {
 /* ---------- 快捷键 ---------- */
 
 function onKeyDown(e) {
-    // 在输入框里打字时不触发快捷键
     if (e.target instanceof HTMLInputElement) return;
-    // 放过一切组合键：Cmd/Ctrl+S 是「保存网页」，不该把树炸开；
-    // Cmd+H 是 macOS 的隐藏窗口，Ctrl+D 是加书签，都不该被我们截胡。
+    // 放过组合键：Cmd/Ctrl+S 是「保存网页」，不该把树炸开
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // 演示模式接管了形态切换，按键掺和进来只会打架
     if (isDemoMode()) return;
 
     if (e.key === 'Escape') {
@@ -91,11 +122,9 @@ function onKeyDown(e) {
 
     switch (e.key.toLowerCase()) {
         case 'h':
-            // 隐藏全部 UI，方便截图 / 录屏当壁纸
             document.body.classList.toggle('ui-hidden-all');
             break;
         case 'd':
-            // 手势调试数值默认藏起来，需要调阈值时按 D 打开
             document.body.classList.toggle('debug-visible');
             break;
         case 't':
@@ -111,14 +140,21 @@ function onKeyDown(e) {
 
 /* ---------- 状态显示 ---------- */
 
-/** 面向用户的一行提示。 */
+/**
+ * 面向用户的一行提示。
+ * 手势识别每帧都会调用这里，旧版每帧写 DOM；现在内容没变就跳过。
+ */
 export function setStatus(text) {
-    if (statusEl) statusEl.textContent = text;
+    if (!statusEl || text === lastStatus) return;
+    lastStatus = text;
+    statusEl.textContent = text;
+    statusEl.hidden = !text;
 }
 
-/** 手势原始数值，只有按过 D 才可见。 */
 export function setDebug(text) {
-    if (debugEl) debugEl.textContent = text;
+    if (!debugEl || text === lastDebug) return;
+    lastDebug = text;
+    debugEl.textContent = text;
 }
 
 export function hideLoader() {

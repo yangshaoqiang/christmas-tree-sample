@@ -1,8 +1,8 @@
 /**
- * 照片：加载、做成金框拍立得、沿树身螺旋排布。
+ * 照片：加载、做成细金框、沿树身螺旋排布。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, treeRadiusAt } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
@@ -13,16 +13,21 @@ import { createPlaceholderTexture } from './utils.js';
  * 结果所有照片叠在同一条竖线上。叠加黄金角可以保证任意数量都均匀散开。
  */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const PHOTO_LONG_EDGE = 2.0;
 
 const photoMeshGroup = new THREE.Group();
 const textureLoader = new THREE.TextureLoader();
 
-// 框体几何/材质共享，每张照片只新建一个平面
-const FRAME_GEO = new THREE.BoxGeometry(1.4, 1.4, 0.05);
+// 框体几何/材质共享，每张照片只新建平面。细框：只比照片大一圈，
+// 旧版金框又厚又亮，照片反而像贴在金砖上。
+const FRAME_GEO = new THREE.BoxGeometry(1.16, 1.16, 0.045);
 const FRAME_MAT = new THREE.MeshStandardMaterial({
     color: CONFIG.colors.champagneGold,
-    metalness: 1.0,
-    roughness: 0.1,
+    metalness: 0.6,
+    roughness: 0.35,
+    envMapIntensity: 0.7,
+    emissive: 0x553a00,
+    emissiveIntensity: 0.35,
 });
 
 let layoutQueued = false;
@@ -36,22 +41,18 @@ export function photoCount() {
 }
 
 /**
- * 启动时加载照片。
- *
- * 旧版本会盲扫 `./images/(1..200).jpg`，失败再试 `.png` —— 每次打开页面最多
- * 400 个 404，控制台和 Network 面板直接被刷满。现在改成读一个可选的
- * manifest.json：文件不存在就静默回退到示例图。
+ * 启动时加载照片：读 images/manifest.json 列出的文件。
+ * 一张都没加载到就用本地占位图兜底（不再引用 Unsplash 外链，
+ * 国内打开慢且版权不在自己手里）。
  */
 export async function loadInitialPhotos() {
     const local = await readManifest();
 
     if (local.length) {
-        await Promise.all(local.map((name) => loadPhoto(`./images/${name}`)));
-    } else {
-        await Promise.all(CONFIG.preload.fallbackImages.map((url) => loadPhoto(url)));
+        // 文件名可能带中文/空格，不编码的话请求直接 404
+        await Promise.all(local.map((name) => loadPhoto(`./images/${encodeURIComponent(name)}`)));
     }
 
-    // 一张都没加载成功（离线、或者外链图床挂了）就用本地生成的占位图兜底
     if (photoCount() === 0) {
         console.info('[tree] 未加载到任何照片，已挂上占位图。把照片放进 ./images/ 并列进 manifest.json 即可替换。');
         for (let i = 0; i < CONFIG.photos.placeholderCount; i++) {
@@ -79,6 +80,7 @@ function loadPhoto(url) {
             url,
             (texture) => {
                 texture.colorSpace = THREE.SRGBColorSpace;
+                texture.anisotropy = 4;
                 addPhotoToScene(texture);
                 resolve(true);
             },
@@ -97,27 +99,29 @@ export function addPhotoToScene(texture) {
         return false;
     }
 
-    // 按原图比例缩放，长边固定 1.2，避免照片被拉变形
-    let width = 1.2;
-    let height = 1.2;
-    if (texture.image) {
+    // 按原图比例缩放，长边固定，避免照片被拉变形
+    let width = PHOTO_LONG_EDGE;
+    let height = PHOTO_LONG_EDGE;
+    if (texture.image?.width && texture.image?.height) {
         const aspect = texture.image.width / texture.image.height;
         if (aspect > 1) height = width / aspect;
         else width = height * aspect;
     }
 
     const frame = new THREE.Mesh(FRAME_GEO, FRAME_MAT);
-    frame.scale.set(width / 1.2, height / 1.2, 1);
+    frame.scale.set(width / PHOTO_LONG_EDGE, height / PHOTO_LONG_EDGE, 1);
 
-    const photo = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-    );
-    photo.position.z = 0.04;
+    // 正反两面各一张平面：旧版单平面 DoubleSide，背面看到的是镜像照片
+    const photoMat = new THREE.MeshBasicMaterial({ map: texture });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(width, height), photoMat);
+    front.position.z = 0.035;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(width, height), photoMat);
+    back.position.z = -0.035;
+    back.rotation.y = Math.PI;
 
     const group = new THREE.Group();
-    group.add(frame, photo);
-    group.scale.setScalar(0.8);
+    group.add(frame, front, back);
+    group.scale.setScalar(1.0);
 
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
@@ -144,16 +148,25 @@ export function updatePhotoLayout() {
     if (!photos.length) return;
 
     const fullH = CONFIG.particles.treeHeight;
-    const h = fullH * 0.9;
+    const h = fullH * 0.82;
     const stepY = h / photos.length;
 
+    // 让中间那张照片一打开就正对镜头：旧版三张里只有树尖小半径那张在正面，
+    // 另外两张藏在树后，样品第一眼看不到「挂照片」这个卖点。
+    const mid = Math.floor(photos.length / 2);
+    const midY = -h / 2 + stepY * mid + stepY / 2 - 0.6;
+    const midNorm = (midY + fullH / 2) / fullH;
+    const phase = Math.PI / 2
+        - (midNorm * Math.PI * 2 * CONFIG.photos.loops + mid * GOLDEN_ANGLE);
+
     photos.forEach((p, i) => {
-        const y = -h / 2 + stepY * i + stepY / 2;
+        const y = -h / 2 + stepY * i + stepY / 2 - 0.6;
         const normalizedH = (y + fullH / 2) / fullH;
 
-        // 比树身半径再外扩 3，让照片浮在装饰物外面
-        const r = Math.max(CONFIG.particles.treeRadius * (1.0 - normalizedH), 1.0) + 3.0;
-        const angle = normalizedH * Math.PI * 2 * CONFIG.photos.loops + i * GOLDEN_ANGLE;
+        // 只比锥面外扩 1.15：旧版外扩 3，照片像卫星一样飘在树外，
+        // 竖屏上还直接溢出画面。现在贴着光线挂，像挂在树枝上。
+        const r = treeRadiusAt(normalizedH) + 1.35;
+        const angle = normalizedH * Math.PI * 2 * CONFIG.photos.loops + i * GOLDEN_ANGLE + phase;
 
         p.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
     });
@@ -162,9 +175,8 @@ export function updatePhotoLayout() {
 export function handleImageUpload(event) {
     const files = Array.from(event.target.files || []).filter((f) => f.type.startsWith('image/'));
 
-    // 必须在任何早退之前清空：否则用户选了一个筛完为空的文件夹（比如里面都是
-    // 浏览器报不出 MIME 的 .heic），再选同一个文件夹时 change 事件根本不会触发，
-    // 按钮看起来就像坏了。
+    // 必须在任何早退之前清空：否则用户选了一个筛完为空的文件夹，
+    // 再选同一个文件夹时 change 事件根本不会触发，按钮看起来就像坏了。
     event.target.value = '';
 
     if (!files.length) return;
@@ -179,8 +191,6 @@ export function handleImageUpload(event) {
     }
 
     files.slice(0, room).forEach((file) => {
-        // 用 object URL 而不是 FileReader 的 base64：后者会把整张图以字符串
-        // 形式多留一份在内存里，选文件夹时很容易把内存吃满。
         const url = URL.createObjectURL(file);
         textureLoader.load(
             url,

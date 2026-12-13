@@ -11,8 +11,9 @@ import { particleSystem } from './particle.js';
 import { setStatus, setDebug } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
-const MODEL_PATH =
-    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+// 模型自托管在 assets/ 下：原地址 storage.googleapis.com 在国内基本拉不到，
+// 手势会直接失效。WASM 仍走 jsdelivr（跟 three.js 同一个 CDN，能打开页面就能拉到）。
+const MODEL_PATH = './assets/hand_landmarker.task';
 
 const MODE_LABEL = {
     TREE: '握拳 · 聚成树',
@@ -41,12 +42,12 @@ export async function initGestures() {
         });
     } catch (err) {
         console.warn('[tree] 手势模型加载失败，仅鼠标模式可用', err);
-        disableWebcamUI('手势模型加载失败 · 鼠标仍可操作');
+        disableWebcamUI('手势模型加载失败 · 拖拽也能玩');
         return false;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-        disableWebcamUI('此浏览器不支持摄像头 · 鼠标仍可操作');
+        disableWebcamUI('此浏览器不支持摄像头 · 拖拽也能玩');
         return false;
     }
 
@@ -55,19 +56,24 @@ export async function initGestures() {
             video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
         });
         video.srcObject = stream;
+        // 预览框默认隐藏，画面真的进来才显示——旧版一打开页面就挂个黑框，
+        // 模型加载/等授权期间看起来像页面坏了。
+        const wrapper = document.getElementById('webcam-wrapper');
+        if (wrapper) wrapper.hidden = false;
         video.addEventListener('loadeddata', predictWebcam, { once: true });
+        video.play().catch(() => { /* autoplay 被拦时 loadeddata 仍会触发 */ });
         setStatus('摄像头已开启，伸手试试');
         return true;
     } catch (err) {
         console.warn('[tree] 摄像头不可用', err);
-        disableWebcamUI('摄像头不可用 · 鼠标仍可操作');
+        disableWebcamUI('摄像头不可用 · 拖拽也能玩');
         return false;
     }
 }
 
 function disableWebcamUI(message) {
     const wrapper = document.getElementById('webcam-wrapper');
-    if (wrapper) wrapper.style.display = 'none';
+    if (wrapper) wrapper.hidden = true;
     setStatus(message);
 }
 
@@ -85,7 +91,7 @@ function predictWebcam() {
         // 偶发一帧失败无所谓，下一帧再来；连续失败才值得提醒
         if (++consecutiveErrors === ERROR_LIMIT) {
             console.warn(`[tree] 手势识别连续 ${ERROR_LIMIT} 帧出错，已降级为鼠标操作`, err);
-            setStatus('手势识别异常 · 鼠标仍可操作');
+            setStatus('手势识别异常 · 拖拽也能玩');
         }
         return;
     }
@@ -100,7 +106,7 @@ function predictWebcam() {
 function processGestures(result) {
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
-        setStatus('未检测到手');
+        setStatus('把手伸到镜头前试试');
         setDebug('—');
         return;
     }

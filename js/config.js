@@ -5,28 +5,31 @@
 
 export const CONFIG = {
     colors: {
-        bg: 0x050d1a,            // 深邃午夜蓝
-        fog: 0x050d1a,
+        bg: 0x2b0006,            // 深酒红（参考图底色）
+        fog: 0x2b0006,
         champagneGold: 0xffd966,
-        deepGreen: 0x03180a,
-        accentRed: 0x990000,
+        deepGreen: 0x0e5a30,
+        accentRed: 0xa31621,
     },
 
     /**
      * 粒子数量按设备能力分档。
-     * 全部装饰物 + 金尘都走 InstancedMesh，所以数量再大也只有个位数 draw call，
-     * 真正的瓶颈是每帧要在 JS 里合成多少个矩阵 —— 手机上降档就是降这个。
+     * 装饰物全部走 InstancedMesh，draw call 只有个位数；瓶颈是每帧在 JS 里
+     * 合成矩阵的数量。改版后单颗装饰物变小了（金色光线感），所以各档数量
+     * 比旧版上调，低档 pixelRatio 也不再压到 1——Retina 屏上会糊成一团。
      */
     quality: {
-        high:   { count: 1500, dustCount: 2000, snowCount: 1000, pixelRatio: 2 },
-        medium: { count: 1000, dustCount: 1200, snowCount: 600,  pixelRatio: 1.5 },
-        low:    { count: 700,  dustCount: 700,  snowCount: 400,  pixelRatio: 1 },
+        high:   { count: 2200, dustCount: 1400, snowCount: 500, pixelRatio: 2 },
+        medium: { count: 1600, dustCount: 1000, snowCount: 350, pixelRatio: 1.75 },
+        low:    { count: 1150, dustCount: 700,  snowCount: 220, pixelRatio: 1.5 },
     },
 
     particles: {
         // count / dustCount / snowCount 由 applyQuality() 在启动时按设备填入
-        treeHeight: 24,
-        treeRadius: 8,
+        treeHeight: 23,
+        treeRadius: 7.6,
+        spiralTurns: 6.5,          // 金色螺旋绕树几圈（参考图的横向光带层数）
+        spiralStrands: 6,        // 并行光线股数，每层看到多条平行线
     },
 
     render: {
@@ -34,7 +37,7 @@ export const CONFIG = {
     },
 
     camera: {
-        z: 50,
+        z: 46,                   // 只是兜底值，实际距离由 scene.js 按屏幕比例算
         minDistance: 15,
         maxDistance: 120,
     },
@@ -49,15 +52,10 @@ export const CONFIG = {
         /**
          * 把照片放进 ./images/，再建一个 images/manifest.json 列出文件名即可自动加载。
          * 参考 images/manifest.example.json。没有这个文件就静默跳过 —— 不会产生 404 刷屏。
+         * 加载不到任何照片时用本地生成的占位图兜底，不再引用 Unsplash 外链：
+         * 国内打开慢、且图片版权不在自己手里，卖定制时不能靠它。
          */
         manifest: './images/manifest.json',
-
-        // 没有任何本地照片时的兜底示例图（来自 Unsplash）
-        fallbackImages: [
-            'https://images.unsplash.com/photo-1543589077-47d81606c1bf?q=80&w=600',
-            'https://images.unsplash.com/photo-1576919228236-a097c32a5cd4?q=80&w=600',
-            'https://images.unsplash.com/photo-1512389142860-9c449e58a543?q=80&w=600',
-        ],
     },
 
     gestures: {
@@ -67,6 +65,17 @@ export const CONFIG = {
         minHandSize: 0.02,         // 手太小（太远）时忽略，避免抖动
     },
 };
+
+/**
+ * 树身锥面半径：t=0 树底，t=1 树尖。
+ * 指数 0.9 让轮廓略带弧度、底部微微外张，接近参考图的剪影，
+ * 而不是一条生硬的直线锥。粒子、光线、照片排布共用这一个函数，
+ * 保证它们贴在同一个锥面上。
+ */
+export function treeRadiusAt(t) {
+    const clamped = Math.min(Math.max(t, 0), 1);
+    return Math.max(CONFIG.particles.treeRadius * Math.pow(1 - clamped, 0.9), 0.12);
+}
 
 /** 运行时状态，模块之间共享读写。 */
 export const STATE = {
@@ -79,9 +88,6 @@ export const STATE = {
 
 /**
  * 按设备能力挑一档画质，并把结果写回 CONFIG.particles。
- *
- * 判断依据有意保守：手机上跑满 1500 个装饰物 + 2000 粒金尘 + Bloom 会直接掉到
- * 十几帧，宁可少一点也要保证顺滑 —— 卡顿比粒子少更劝退。
  * 想强制某一档可以加 URL 参数：?quality=high|medium|low
  */
 export function applyQuality() {

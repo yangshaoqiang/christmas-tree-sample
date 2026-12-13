@@ -1,21 +1,17 @@
 /**
  * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
+ * 参考图没有雪，这里只留很淡的一层暖白微粒做氛围，不抢金线。
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clock } from './scene.js';
 import { createSnowflakeTexture } from './utils.js';
 
-const AREA = { x: 100, y: 60, z: 60 };
-const RESET_BELOW = -30;
-const RESET_TO = 30;
+const AREA = { x: 90, y: 56, z: 50 };
+const RESET_BELOW = -28;
+const RESET_TO = 28;
 
 let snowSystem = null;
-/**
- * 每片雪花的下落速度与摆动幅度。
- * 原来这些值被塞进了名为 `userData` 的 BufferAttribute —— 着色器根本用不到，
- * 却每帧都占着显存。放在普通数组里就好。
- */
 let fallSpeeds = null;
 let swayAmounts = null;
 
@@ -30,7 +26,7 @@ export function createSnow() {
         positions[i * 3 + 1] = THREE.MathUtils.randFloatSpread(AREA.y);
         positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
 
-        fallSpeeds[i] = 6 + Math.random() * 12;   // 单位/秒
+        fallSpeeds[i] = 3.5 + Math.random() * 7;   // 单位/秒，慢飘
         swayAmounts[i] = 0.1 + Math.random() * 0.5;
     }
 
@@ -38,11 +34,11 @@ export function createSnow() {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
     const material = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.4,
+        color: 0xffeedd,
+        size: 0.26,
         map: createSnowflakeTexture(),
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.38,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
     });
@@ -59,7 +55,6 @@ export function updateSnow(dt) {
     const t = clock.elapsedTime;
 
     for (let i = 0; i < CONFIG.particles.snowCount; i++) {
-        // 乘 dt：原实现每帧固定位移，144Hz 屏幕上雪会下得比 60Hz 快一倍多
         positions[i * 3 + 1] -= fallSpeeds[i] * dt;
         positions[i * 3] += Math.sin(t * 2 + i) * swayAmounts[i] * dt;
 

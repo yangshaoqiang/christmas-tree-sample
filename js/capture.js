@@ -1,18 +1,23 @@
 /**
  * 把当前画面导出成一张可以直接发出去的图片。
- *
- * 用户把自己的照片挂上树之后，最自然的下一步就是截图分享 —— 与其让他们
- * 用系统截图拍到一堆按钮，不如直接给一张干净的、带标题的成品图。
+ * 用户把照片挂上树之后最自然的下一步就是截图分享——给一张干净的成品图，
+ * 而不是让他们用系统截图拍到一堆按钮。
  */
 import { composer, renderer } from './scene.js';
 
-const TITLE = 'Merry Christmas';
-const WATERMARK = 'github.com/Timo8848/gesture-Christmas_tree-3d_with_photo';
+const TITLE = '圣 诞 快 乐';
+const WATERMARK = '基于 Timo8848 开源项目改版（MIT）';
 
 /**
  * @returns {Promise<boolean>} 是否成功触发保存
  */
 export async function saveImage() {
+    // iOS 上必须在用户点击的同步上下文里先把新标签打开：
+    // 旧版 await 完 toBlob 再 window.open，会被弹窗拦截直接吞掉，
+    // 界面还显示「已保存」。先开空白页，blob 好了再把地址填进去。
+    const iosTab = isIOS() ? window.open('', '_blank') : null;
+    if (isIOS() && !iosTab) return false;
+
     const gl = renderer.domElement;
 
     // WebGL 默认会在合成后清空绘制缓冲，所以必须在同一个任务里先重绘再取像素
@@ -27,22 +32,23 @@ export async function saveImage() {
     drawTitle(ctx, canvas.width, canvas.height);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) return false;
+    if (!blob) {
+        iosTab?.close();
+        return false;
+    }
 
     const url = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
     const filename = `christmas-tree-${stamp}.png`;
 
-    // 不能用 `'download' in link` 做特性检测 —— 这个属性在所有浏览器上都存在，
-    // 包括那些会直接忽略它的 iOS Safari，所以分支永远走不到 else。
-    // 只能认平台：iOS 上直接开新标签，让用户长按保存。
-    const opened = isIOS() ? window.open(url, '_blank') : clickDownload(url, filename);
+    if (iosTab) {
+        iosTab.location.href = url;   // 长按图片保存
+    } else {
+        clickDownload(url, filename);
+    }
 
-    // 给浏览器一点时间读完 blob 再释放
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-
-    // 弹窗被拦截时如实返回 false，不然界面会显示「已保存」但其实什么也没发生
-    return Boolean(opened);
+    return true;
 }
 
 function clickDownload(url, filename) {
@@ -50,7 +56,6 @@ function clickDownload(url, filename) {
     link.download = filename;
     link.href = url;
     link.click();
-    return true;
 }
 
 function isIOS() {
@@ -63,23 +68,21 @@ function drawTitle(ctx, width, height) {
     const scale = width / 1600;
 
     ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(252, 238, 167, 0.5)';
-    ctx.shadowBlur = 40 * scale;
+    ctx.shadowColor = 'rgba(255, 205, 110, 0.55)';
+    ctx.shadowBlur = 36 * scale;
 
-    const size = Math.round(52 * scale);
-    ctx.font = `400 ${size}px Cinzel, "Times New Roman", serif`;
-    ctx.letterSpacing = `${Math.round(6 * scale)}px`;
+    const size = Math.round(54 * scale);
+    ctx.font = `400 ${size}px "Songti SC", "STSong", "SimSun", serif`;
 
-    const gradient = ctx.createLinearGradient(0, 60 * scale, 0, 60 * scale + size);
-    gradient.addColorStop(0, '#ffffff');
-    gradient.addColorStop(1, '#eebb66');
+    const gradient = ctx.createLinearGradient(0, 56 * scale, 0, 56 * scale + size);
+    gradient.addColorStop(0, '#fff6dd');
+    gradient.addColorStop(1, '#e8b45a');
     ctx.fillStyle = gradient;
-    ctx.fillText(TITLE, width / 2, (60 + 52) * scale);
+    ctx.fillText(TITLE, width / 2, (56 + 54) * scale);
 
     ctx.shadowBlur = 0;
-    ctx.letterSpacing = '0px';
-    ctx.font = `400 ${Math.round(14 * scale)}px ui-monospace, Menlo, monospace`;
-    ctx.fillStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.font = `400 ${Math.round(15 * scale)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.fillStyle = 'rgba(232, 180, 90, 0.45)';
     ctx.textAlign = 'right';
     ctx.fillText(WATERMARK, width - 28 * scale, height - 24 * scale);
 }

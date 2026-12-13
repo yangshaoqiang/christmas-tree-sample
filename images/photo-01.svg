@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b1e3a"/><stop offset="1" stop-color="#123a2a"/>
+      <stop offset="0" stop-color="#f6e7ce"/><stop offset="1" stop-color="#e9c9a0"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
       <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
