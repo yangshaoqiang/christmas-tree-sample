@@ -213,14 +213,14 @@ function createGlows() {
     const { treeHeight: h } = CONFIG.particles;
 
     const backdropMat = new THREE.SpriteMaterial({
-        map: texture, color: 0x5c1218, transparent: true, opacity: 0.22,
+        map: texture, color: 0x7a161c, transparent: true, opacity: 0.26,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
     const backdrop = new THREE.Sprite(backdropMat);
     backdrop.scale.set(46, 46, 1);
     backdrop.position.set(0, 1, -16);
     scene.add(backdrop);
-    decorLayers.push({ material: backdropMat, baseOpacity: 0.22, keepInScatter: 0.6 });
+    decorLayers.push({ material: backdropMat, baseOpacity: 0.26, keepInScatter: 0.6 });
 
     const groundMat = new THREE.MeshBasicMaterial({
         map: texture, color: 0xd97a2e, transparent: true, opacity: 0.18,

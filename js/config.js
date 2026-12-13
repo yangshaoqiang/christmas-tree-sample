@@ -5,8 +5,8 @@
 
 export const CONFIG = {
     colors: {
-        bg: 0x2b0006,            // 深酒红（参考图底色）
-        fog: 0x2b0006,
+        bg: 0x520005,            // 深酒红（按参考图取色 #3e0003~#560108，渲染后约落在这个区间）
+        fog: 0x520005,
         champagneGold: 0xffd966,
         deepGreen: 0x0e5a30,
         accentRed: 0xa31621,
