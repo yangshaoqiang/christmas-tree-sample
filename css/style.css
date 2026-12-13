@@ -199,6 +199,46 @@ input[type='file'] {
     text-overflow: ellipsis;
 }
 
+/* ============ 手势光标 ============ */
+#hand-cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 36px;
+    height: 36px;
+    border: 2px solid rgba(255, 220, 150, 0.75);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 60;
+    transition: width 0.15s, height 0.15s, border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    will-change: transform;
+}
+
+#hand-cursor::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 230, 170, 0.95);
+    transform: translate(-50%, -50%);
+}
+
+/* 对准照片：变亮发光 */
+#hand-cursor.hovering {
+    border-color: #ffd977;
+    box-shadow: 0 0 24px rgba(255, 205, 110, 0.75), inset 0 0 14px rgba(255, 205, 110, 0.4);
+}
+
+/* 捏合瞬间：收缩填实 */
+#hand-cursor.pinching {
+    width: 22px;
+    height: 22px;
+    background: rgba(255, 205, 110, 0.45);
+}
+
 /* ============ 摄像头预览 ============ */
 #webcam-wrapper {
     position: absolute;
@@ -248,7 +288,8 @@ input[type='file'] {
 /* ============ 隐藏 UI（H 键 / 演示模式） ============ */
 .ui-hidden-all #ui-layer,
 .ui-hidden-all #webcam-wrapper,
-.ui-hidden-all #status-info {
+.ui-hidden-all #status-info,
+.ui-hidden-all #hand-cursor {
     opacity: 0;
     pointer-events: none;
     visibility: hidden;

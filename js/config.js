@@ -81,7 +81,8 @@ export function treeRadiusAt(t) {
 export const STATE = {
     mode: 'TREE',                  // TREE | SCATTER | FOCUS
     focusTarget: null,
-    hand: { detected: false, x: 0, y: 0 },
+    hand: { detected: false, x: 0, y: 0, cursorX: 0.5, cursorY: 0.5, aiming: false },
+    hoverTarget: null,             // 手势光标当前对准的照片（捏合就放大它）
     rotation: { x: 0, y: 0 },
     userControllingCamera: false,  // 鼠标拖拽期间暂停自转
 };

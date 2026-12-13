@@ -2,7 +2,8 @@
  * 入口：先搭好场景跑起渲染循环，手势模型等用户点了「开启」再加载。
  */
 import { CONFIG, STATE, applyQuality } from './config.js';
-import { initScene, composer, controls, mainGroup, clock } from './scene.js';
+import * as THREE from 'three';
+import { initScene, composer, controls, mainGroup, clock, camera, renderer } from './scene.js';
 import { createTree, createDust, updateTreeDecor } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
@@ -35,6 +36,7 @@ function boot() {
     hideLoader();
 
     loadInitialPhotos();
+    initTapToFocus();
 
     if (isDemoMode()) return;
 
@@ -66,6 +68,54 @@ function pickRandomPhoto() {
     return photos.length ? photos[Math.floor(Math.random() * photos.length)].mesh : null;
 }
 
+/**
+ * 点按照片直接放大那张（不用手势也能精准选）。
+ * 区分点按和拖拽旋转：位移小、时间短才算点按。
+ * 聚焦状态下点空白处回到散开。
+ */
+function initTapToFocus() {
+    const raycaster = new THREE.Raycaster();
+    let downAt = null;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+        downAt = { x: e.clientX, y: e.clientY, time: performance.now() };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!downAt) return;
+        const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+        const elapsed = performance.now() - downAt.time;
+        downAt = null;
+        if (moved > 8 || elapsed > 450) return;
+
+        const ndc = new THREE.Vector2(
+            (e.clientX / window.innerWidth) * 2 - 1,
+            -(e.clientY / window.innerHeight) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+
+        const photoMeshes = particleSystem
+            .filter((p) => p.type === 'PHOTO')
+            .map((p) => p.mesh);
+        const hits = raycaster.intersectObjects(photoMeshes, true);
+
+        if (hits.length) {
+            let node = hits[0].object;
+            while (node && !photoMeshes.includes(node)) node = node.parent;
+            if (node) {
+                STATE.mode = 'FOCUS';
+                STATE.focusTarget = node;
+                return;
+            }
+        }
+
+        if (STATE.mode === 'FOCUS') {
+            STATE.mode = 'SCATTER';
+            STATE.focusTarget = null;
+        }
+    });
+}
+
 function animate() {
     requestAnimationFrame(animate);
 
@@ -94,13 +144,15 @@ function animate() {
 
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
-    if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+    if (STATE.hand.detected && STATE.hand.aiming) {
+        // 正在瞄准照片：冻结旋转，目标不再乱跑，才能精准捏中
+    } else if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
         const targetY = STATE.hand.x * Math.PI * 0.9;
         const targetX = STATE.hand.y * Math.PI * 0.25;
         STATE.rotation.y += (targetY - STATE.rotation.y) * 3.0 * dt;
         STATE.rotation.x += (targetX - STATE.rotation.x) * 3.0 * dt;
-    } else if (!STATE.userControllingCamera) {
-        // 旧版 0.3 rad/s 转得偏急，跟参考图的安静感不搭，降到 0.13
+    } else if (!STATE.userControllingCamera && !STATE.hand.detected) {
+        // 手在镜头前时不自转，方便对准照片；旧版 0.3 rad/s 也降到 0.13 更安静
         const spin = STATE.mode === 'TREE' ? 0.13 : 0.07;
         STATE.rotation.y += spin * dt;
         if (STATE.mode === 'TREE') {

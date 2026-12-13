@@ -6,7 +6,7 @@
  * 形成一层层横向光带；另有约三成粒子填在锥体内部给树身厚度。
  */
 import * as THREE from 'three';
-import { CONFIG, treeRadiusAt } from './config.js';
+import { CONFIG, STATE, treeRadiusAt } from './config.js';
 import { camera, mainGroup, clock } from './scene.js';
 import { damp } from './utils.js';
 
@@ -187,6 +187,11 @@ export class Particle {
             // 金尘只在散开时出现，聚成树时缩到 0 藏起来
             if (mode === 'TREE') return 0;
             return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
+        }
+        if (this.type === 'PHOTO' && STATE.hoverTarget === this.mesh && mode !== 'FOCUS') {
+            // 光标对准的照片胀大一圈并轻微脉动，捏合前就知道会放大哪张
+            const pulse = 1 + 0.05 * Math.sin(clock.elapsedTime * 6);
+            return this.baseScale * (mode === 'SCATTER' ? 2.7 : 1.32) * pulse;
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.2;
         if (mode === 'FOCUS') {

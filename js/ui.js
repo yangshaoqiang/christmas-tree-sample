@@ -18,12 +18,14 @@ let onboardingEl = null;
 let gestureBtn = null;
 let lastStatus = '';
 let lastDebug = '';
+let cursorEl = null;
 
 export function initUI() {
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');
     gestureBtn = document.getElementById('gesture-btn');
+    cursorEl = document.getElementById('hand-cursor');
 
     document.getElementById('file-input').addEventListener('change', handleImageUpload);
     document.getElementById('folder-input')?.addEventListener('change', handleImageUpload);
@@ -155,6 +157,20 @@ export function setDebug(text) {
     if (!debugEl || text === lastDebug) return;
     lastDebug = text;
     debugEl.textContent = text;
+}
+
+/**
+ * 手势光标：拇指食指中点在屏幕上的位置。
+ * 对准照片时变亮发光，捏合时收缩，让用户明确知道会放大哪张。
+ */
+export function setHandCursor(x, y, visible, pinching, hovering) {
+    if (!cursorEl) return;
+    cursorEl.hidden = !visible;
+    if (!visible) return;
+    cursorEl.style.transform =
+        `translate(${x * window.innerWidth}px, ${y * window.innerHeight}px) translate(-50%, -50%)`;
+    cursorEl.classList.toggle('pinching', pinching);
+    cursorEl.classList.toggle('hovering', hovering);
 }
 
 export function hideLoader() {

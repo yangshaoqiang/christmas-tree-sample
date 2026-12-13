@@ -56,13 +56,14 @@
                 <button class="upload-btn" id="help-btn" type="button">手势说明</button>
             </div>
             <p class="hint-text">
-                拖拽旋转 · 双指缩放<span class="kbd-hint"> · H 隐藏界面 · T 聚树 · S 散开</span><br>
+                拖拽旋转 · 双指缩放 · 点照片放大<span class="kbd-hint"> · H 隐藏界面 · T 聚树 · S 散开</span><br>
                 样品基于 Timo8848 开源项目改版（MIT 许可）
             </p>
         </div>
     </div>
 
     <div id="status-info" hidden></div>
+    <div id="hand-cursor" hidden></div>
 
     <!-- 首次进入的引导：讲清手势，摄像头权限等用户点了再请求 -->
     <div id="onboarding" hidden>
@@ -82,7 +83,7 @@
                 <li>
                     <span class="gesture-emoji">🤏</span>
                     <strong>捏合手指</strong>
-                    <span>抓一张照片放大到眼前</span>
+                    <span>把手移到想看的照片上捏合，精准放大那张；也可以直接点照片</span>
                 </li>
             </ul>
             <p class="onboarding-note">
